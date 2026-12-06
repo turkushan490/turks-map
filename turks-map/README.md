@@ -1,8 +1,8 @@
 # Turks Map
 
-![Turks Map: an interactive 3D star map of Claude Code chats](https://raw.githubusercontent.com/turkushan490/turks-map/main/docs/map.png)
+![Turks Map: an interactive 3D star map of Claude Code chats](https://raw.githubusercontent.com/turkushan490/turks-map/main/docs/map.gif)
 
-*Demo data. Click a chat to light up the tools, files and agents it used.*
+*Demo data: the fly-in, a slow turn, then a chat lighting up the tools, files and agents it used.*
 
 A star map of your Claude Code chats. Turks Map adds a **◆ MAP** bar above the message box, in the desktop app and in the CLI, with one button that opens an interactive full-screen 3D map of this chat or of all your chats.
 
