@@ -1,0 +1,7 @@
+{
+  "name": "turks-map",
+  "owner": { "name": "turkushan490" },
+  "plugins": [
+    { "name": "turks-map", "source": "./turks-map", "description": "A star map of your Claude Code chats, with a full-screen interactive 3D view" }
+  ]
+}

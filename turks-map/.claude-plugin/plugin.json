@@ -1,0 +1,9 @@
+{
+  "name": "turks-map",
+  "version": "1.0.0",
+  "description": "A star map of your Claude Code chats: a MAP bar above the message box and an interactive full-screen 3D map",
+  "author": { "name": "turkushan490" },
+  "license": "MIT",
+  "homepage": "https://github.com/turkushan490/turks-map",
+  "types": "./types/index.d.ts"
+}

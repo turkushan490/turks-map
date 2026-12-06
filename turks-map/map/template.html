@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Claude Code · Map</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#05070d;color:#d6d9f0;font-family:Segoe UI,system-ui,sans-serif;overflow:hidden}
+.mono{font-family:Consolas,"Cascadia Mono",monospace}
+#top{position:absolute;left:0;right:0;top:0;height:64px;display:flex;align-items:center;gap:22px;padding:0 26px;z-index:3;pointer-events:none}
+#top>*{pointer-events:auto}
+#brand{font:700 20px Consolas,monospace;letter-spacing:6px;color:#7dd3fc;white-space:nowrap}#brand b{color:#38bdf8}#brand span{color:#a78bfa}
+#search{background:#0a0f1c;border:1px solid #2b3a63;border-radius:6px;color:#d6d9f0;padding:8px 12px;width:280px;font:14px Consolas,monospace;outline:none}
+#search:focus{border-color:#60a5fa}
+#stats{margin-left:auto;font:14px Consolas,monospace;color:#9aa3c7;white-space:nowrap;overflow:hidden}#stats b{color:#e5e7ff;font-weight:600;margin-left:16px}
+#tree{position:absolute;left:20px;top:80px;bottom:110px;width:400px;background:rgba(10,14,28,.88);border:1px solid #23305a;border-radius:8px;z-index:3;display:flex;flex-direction:column}
+#tree h3{margin:0;padding:12px 18px;font:500 15px Consolas,monospace;letter-spacing:2px;color:#93c5fd;cursor:pointer;user-select:none}
+#tbody{overflow:auto;padding:0 10px 12px;font:15px Consolas,monospace}
+#tree.closed{bottom:auto}#tree.closed #tbody{display:none}
+.row{display:flex;align-items:center;gap:8px;padding:4px 4px;border-radius:4px;cursor:pointer;white-space:nowrap;color:#d6d9f0}
+.row:hover{background:#16203d}.row.sel{background:#1e2a52}
+.tw{width:12px;color:#6b7699;font-size:10px;flex:none}.ic{flex:none}
+.lbl{overflow:hidden;text-overflow:ellipsis}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;margin:0 3px}
+.kids{margin-left:18px}.kids.hide{display:none}
+#legend{position:absolute;left:20px;bottom:14px;right:330px;display:flex;flex-wrap:wrap;gap:8px;z-index:4}
+.chip{display:flex;align-items:center;gap:8px;background:#0c1222;border:1px solid #263257;border-radius:20px;padding:6px 14px;font-size:15px;cursor:pointer;user-select:none}
+.chip.off{opacity:.35}.chip i{width:11px;height:11px;border-radius:50%}
+#hint{position:absolute;right:26px;bottom:8px;font:11px Consolas,monospace;letter-spacing:2px;color:#4b5578;z-index:3}
+#skip{position:absolute;right:26px;bottom:44px;z-index:4;background:#071022;border:1px solid #38bdf8;color:#7dd3fc;font:600 15px Consolas,monospace;letter-spacing:3px;padding:9px 18px;border-radius:5px;cursor:pointer}
+#info{position:absolute;right:20px;top:80px;width:360px;max-height:calc(100% - 200px);overflow:auto;background:rgba(10,14,28,.94);border:1px solid #23305a;border-radius:8px;padding:16px 18px;z-index:3;display:none;font-size:14px}
+#info h2{margin:0 0 4px;font:600 16px Consolas,monospace;color:#e5e7ff;word-break:break-word}
+#info .cat{font:12px Consolas,monospace;letter-spacing:2px;margin-bottom:10px}
+#info table{border-collapse:collapse;width:100%;margin-bottom:10px}#info td{padding:3px 0;vertical-align:top;word-break:break-all}#info td:first-child{color:#7f88ad;width:90px}
+#info .conn{max-height:260px;overflow:auto}#info .conn div{padding:3px 6px;border-radius:4px;cursor:pointer;display:flex;gap:8px;align-items:center}#info .conn div:hover{background:#16203d}
+#info button,#info a.btn{background:#13203f;border:1px solid #2f4377;color:#bfdbfe;border-radius:5px;padding:6px 10px;font:13px Consolas,monospace;cursor:pointer;text-decoration:none;display:inline-block;margin:0 6px 8px 0}
+#x{float:right;cursor:pointer;color:#7f88ad;font-size:18px;line-height:1}
+canvas{display:block}
+</style></head><body>
+<canvas id="cv"></canvas>
+<div id="top"><div id="brand"><b>◆</b> CLAUDE CODE · <span id="mode">MAP</span></div>
+<input id="search" placeholder="Search the map…" autocomplete="off"><div id="stats"></div><button id="close" title="Close (Esc twice)" onclick="window.close()" style="background:#0c1222;border:1px solid #263257;color:#9aa3c7;border-radius:6px;padding:6px 12px;font:16px Consolas,monospace;cursor:pointer">✕</button></div>
+<div id="tree"><h3 id="th">▾ TREE</h3><div id="tbody"></div></div>
+<div id="info"></div>
+<div id="legend"></div>
+<button id="skip">SKIP ⏭</button>
+<div id="hint">LEFT DRAG · ROTATE &nbsp;·&nbsp; RIGHT DRAG · MOVE &nbsp;·&nbsp; SCROLL · ZOOM &nbsp;·&nbsp; CLICK · CONNECTIONS &nbsp;·&nbsp; CLICK AGAIN · OPEN</div>
+<script>
+const D=__DATA__;
+const COL={hub:'#5eead4',category:'#a78bfa',project:'#fb923c',chat:'#60a5fa',tool:'#22d3ee',file:'#fdba74',skill:'#e879f9',agent:'#4ade80',memory:'#facc15',plan:'#f472b6'};
+const NAMES={chat:'Chats',project:'Projects',tool:'Tools',file:'Files',skill:'Skills',agent:'Agents',memory:'Memory',plan:'Plans'};
+const N=D.nodes,E=D.edges,IX={};N.forEach((n,i)=>{IX[n.id]=i;n.i=i});
+document.getElementById('mode').textContent=D.mode;
+document.getElementById('stats').innerHTML=D.stats.map(s=>`<b>${s[0]}</b> ${s[1]}`).join('');
+document.title='Claude Code · '+(D.mode==='MAP'?'Map':N[0].label);
+// adjacency
+const ADJ=N.map(()=>new Set());E.forEach(([a,b])=>{ADJ[a].add(b);ADJ[b].add(a)});
+const KIDS={};N.forEach(n=>{if(n.parent!=null)(KIDS[n.parent]??=[]).push(n.i)});
+// ---- layout: tree on spheres ----
+let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+function norm(v){const l=Math.hypot(...v)||1;return v.map(x=>x/l)}
+N[0].x=N[0].y=N[0].z=0;N[0].d=0;
+function place(i,dir,depth){const ch=KIDS[N[i].id]||[],m=ch.length;
+ ch.forEach((c,k)=>{let y=1-2*(k+.5)/m,r=Math.sqrt(Math.max(0,1-y*y)),th=k*2.39996+rnd();
+  let v=[Math.cos(th)*r,y,Math.sin(th)*r];if(depth>0)v=norm([v[0]+dir[0]*1.3,v[1]+dir[1]*1.3,v[2]+dir[2]*1.3]);
+  const R=depth==0?320:depth==1?55+Math.sqrt(m)*16:22+Math.sqrt(m)*7,j=.75+rnd()*.5;
+  const n=N[c];n.x=N[i].x+v[0]*R*j;n.y=N[i].y+v[1]*R*j;n.z=N[i].z+v[2]*R*j;n.d=depth+1;place(c,v,depth+1)})}
+place(0,[0,0,0],0);
+N.forEach(n=>{if(n.x==null){n.x=(rnd()-.5)*400;n.y=(rnd()-.5)*400;n.z=(rnd()-.5)*400;n.d=3}});
+// ---- view ----
+const cv=document.getElementById('cv'),cx=cv.getContext('2d');let W,H,DPR=devicePixelRatio||1;
+function rs(){W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';cx.setTransform(DPR,0,0,DPR,0,0)}rs();onresize=rs;
+const STARS=Array.from({length:420},()=>[Math.random(),Math.random(),Math.random()*1.3+.2,Math.random()*.6+.15]);
+let yaw=.4,pitch=-.25,dist=4200,F=900,panx=0,pany=0,ctr=[0,0,0],hidden=new Set(),sel=-1,hov=-1,match=null,intro=true,t0=performance.now(),anim=null,idle=0;
+const P=new Float32Array(N.length*3);
+function project(){const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ for(let i=0;i<N.length;i++){const n=N[i];let x=n.x-ctr[0],y=n.y-ctr[1],z=n.z-ctr[2];
+  const x1=x*cy-z*sy,z1=x*sy+z*cy,y1=y*cp-z1*sp,z2=y*sp+z1*cp,dz=z2+dist;
+  if(dz<20){P[i*3+2]=0;continue}const s=F/dz;P[i*3]=W/2+x1*s+panx;P[i*3+1]=H/2+y1*s+pany;P[i*3+2]=s}}
+const vis=i=>!hidden.has(N[i].cat)&&P[i*3+2]>0;
+function hexA(h,a){const v=parseInt(h.slice(1),16);return`rgba(${v>>16},${v>>8&255},${v&255},${a})`}
+function draw(now){
+ if(intro){const k=Math.min(1,(now-t0)/2800),e=1-Math.pow(1-k,3);dist=4200-e*3200;yaw=.4+e*1.1;if(k>=1)endIntro()}
+ else if(anim){const k=Math.min(1,(now-anim.t)/700),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;for(let j=0;j<3;j++)ctr[j]=anim.c0[j]+(anim.c1[j]-anim.c0[j])*e;dist=anim.d0+(anim.d1-anim.d0)*e;panx=anim.p0[0]*(1-e);pany=anim.p0[1]*(1-e);if(k>=1)anim=null}
+ else if(sel<0&&now-idle>4000)yaw+=.0006;
+ project();cx.fillStyle='#05070d';cx.fillRect(0,0,W,H);
+ for(const s of STARS){cx.fillStyle=`rgba(180,190,255,${s[3]})`;cx.fillRect(((s[0]*W+yaw*30*s[2])%W+W)%W,s[1]*H,s[2],s[2])}
+ const focus=sel>=0?ADJ[sel]:null;
+ cx.lineWidth=1;
+ for(const [a,b] of E){if(!vis(a)||!vis(b))continue;const on=focus&&(a===sel||b===sel);
+  const tree=N[b].parent===N[a].id||N[a].parent===N[b].id;if(!on&&!tree)continue;
+  cx.strokeStyle=on?hexA(COL[N[a===sel?b:a].cat],.75):`rgba(150,140,230,${focus||match?.05:.16})`;
+  cx.beginPath();cx.moveTo(P[a*3],P[a*3+1]);cx.lineTo(P[b*3],P[b*3+1]);cx.stroke()}
+ const order=[...N.keys()].filter(vis).sort((a,b)=>P[a*3+2]-P[b*3+2]);
+ for(const i of order){const n=N[i],s=P[i*3+2],x=P[i*3],y=P[i*3+1];
+  const dim=(focus&&i!==sel&&!focus.has(i))||(match&&!match.has(i));
+  const base=n.cat==='hub'?7:n.cat==='category'?5:n.cat==='project'||n.cat==='chat'?3.2:2.4,r=Math.max(1.2,base*s*1.1);
+  const c=COL[n.cat];cx.fillStyle=hexA(c,dim?.05:.16);cx.beginPath();cx.arc(x,y,r*3,0,7);cx.fill();
+  cx.fillStyle=hexA(c,dim?.2:1);cx.beginPath();cx.arc(x,y,r,0,7);cx.fill();
+  if(i===sel||i===hov){cx.strokeStyle='#fff';cx.lineWidth=1.5;cx.beginPath();cx.arc(x,y,r+4,0,7);cx.stroke();cx.lineWidth=1}
+  let show=n.d<=1||i===sel||i===hov||(focus&&focus.has(i))||(match&&match.has(i)&&match.size<60)||(n.d===2&&s>1.15)||s>2.1;
+  if(show&&!(dim&&n.d>1)){const big=n.d<=1;cx.font=(big?'700 15px ':'13px ')+'Consolas,monospace';
+   const t=big?n.label.toUpperCase().split('').join(String.fromCharCode(8202)):n.label.length>48?n.label.slice(0,46)+'…':n.label;
+   cx.textAlign='center';cx.fillStyle=big?(n.cat==='hub'?'#99f6e4':'#a78bfa'):hexA(c,dim?.3:.95);
+   if(!big){cx.fillStyle='rgba(5,7,13,.7)';const w=cx.measureText(t).width;cx.fillRect(x-w/2-3,y+r+5,w+6,16);cx.fillStyle=hexA(c,.95)}
+   cx.fillText(t,x,y+r+(big?22:17))}}
+ requestAnimationFrame(draw)}
+function endIntro(){intro=false;dist=1000;document.getElementById('skip').style.display='none';idle=performance.now()}
+document.getElementById('skip').onclick=endIntro;
+// ---- interaction ----
+let drag=null,moved=false;
+cv.oncontextmenu=e=>e.preventDefault();
+cv.onmousedown=e=>{if(intro)endIntro();drag={b:e.button,x:e.clientX,y:e.clientY};moved=false;idle=performance.now()};
+onmouseup=e=>{if(drag&&!moved&&drag.b===0)click();drag=null};
+onmousemove=e=>{if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)moved=true;
+  if(drag.b===0){yaw+=dx*.006;pitch=Math.max(-1.5,Math.min(1.5,pitch+dy*.006))}else{panx+=dx;pany+=dy}
+  drag.x=e.clientX;drag.y=e.clientY;idle=performance.now();return}
+ if(e.target!==cv){hov=-1;return}let best=-1,bd=12*12;
+ for(let i=0;i<N.length;i++){if(!vis(i))continue;const dx=P[i*3]-e.clientX,dy=P[i*3+1]-e.clientY,d=dx*dx+dy*dy;if(d<bd){bd=d;best=i}}
+ hov=best;cv.style.cursor=best>=0?'pointer':'default'};
+cv.onwheel=e=>{e.preventDefault();if(intro)endIntro();dist=Math.max(60,Math.min(6000,dist*Math.exp(e.deltaY*.0012)));idle=performance.now()};
+function click(){if(hov<0){select(-1);return}if(hov===sel)openNode(hov);else select(hov)}
+function flyTo(i,d){anim={t:performance.now(),c0:[...ctr],c1:[N[i].x,N[i].y,N[i].z],d0:dist,d1:d??Math.min(dist,N[i].d<=1?700:380),p0:[panx,pany]}}
+function select(i,fly){sel=i;document.querySelectorAll('.row.sel').forEach(r=>r.classList.remove('sel'));
+ if(i<0){info.style.display='none';return}const r=document.getElementById('r'+i);if(r){r.classList.add('sel');revealRow(r)}
+ if(fly)flyTo(i);showInfo(i,false)}
+const info=document.getElementById('info');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function fileUrl(p){return 'file:///'+p.replace(/^\/+/,'').split('/').map(encodeURIComponent).join('/').replace(/^([A-Za-z])%3A/,'$1:')}
+function showInfo(i,open){const n=N[i],c=COL[n.cat];let h=`<span id="x">✕</span><h2>${esc(n.label)}</h2><div class="cat" style="color:${c}">${(NAMES[n.cat]||n.cat).toUpperCase()}</div><table>`;
+ for(const[k,v]of Object.entries(n.info||{}))h+=`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`;h+='</table>';
+ if(n.info?.session){h+=`<button data-copy="claude --resume ${esc(n.info.session)}">Copy resume command</button>`}
+ if(n.info?.path){h+=`<a class="btn" href="${esc(fileUrl(n.info.path))}" target="_blank">Open file</a><button data-copy="${esc(n.info.path)}">Copy path</button>`}
+ const nb=[...ADJ[i]].sort((a,b)=>N[a].cat.localeCompare(N[b].cat));
+ h+=`<div style="color:#7f88ad;margin:6px 0">${nb.length} connections</div><div class="conn">`+nb.map(j=>`<div data-j="${j}"><span class="dot" style="background:${COL[N[j].cat]}"></span>${esc(N[j].label)}</div>`).join('')+'</div>';
+ if(open)h+=`<div style="color:#5eead4;margin-top:8px;font-size:12px">${n.info?.session?'Resume this chat in a terminal with the copied command.':''}</div>`;
+ info.innerHTML=h;info.style.display='block';
+ info.querySelector('#x').onclick=()=>select(-1);
+ info.querySelectorAll('[data-j]').forEach(d=>d.onclick=()=>select(+d.dataset.j,true));
+ info.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.dataset.copy);b.textContent='Copied ✓'})}
+function openNode(i){const n=N[i];if(n.info?.path){window.open(fileUrl(n.info.path),'_blank')}flyTo(i,Math.min(dist,260));showInfo(i,true)}
+// ---- tree ----
+const tb=document.getElementById('tbody');
+function row(i,depth){const n=N[i],ch=(KIDS[n.id]||[]),wrap=document.createElement('div');
+ const r=document.createElement('div');r.className='row';r.id='r'+i;
+ r.innerHTML=`<span class="tw">${ch.length?(depth<1?'▾':'▸'):''}</span>`+(ch.length?'<span class="ic">📁</span>':`<span class="dot" style="background:${COL[n.cat]}"></span>`)+`<span class="lbl">${esc(n.cat==='category'?NAMES[ch.length&&N[ch[0]].cat]||n.label:n.label)}</span>`+(ch.length?`<span style="color:#56608a;margin-left:auto;padding-left:8px">${ch.length}</span>`:'');
+ wrap.appendChild(r);let kd=null;
+ if(ch.length){kd=document.createElement('div');kd.className='kids'+(depth<1?'':' hide');wrap.appendChild(kd);kd._fill=()=>{if(kd._done)return;kd._done=1;ch.forEach(c=>kd.appendChild(row(c,depth+1)))};if(depth<1)kd._fill();r._kd=kd}
+ r.onclick=e=>{if(ch.length&&(e.target.classList.contains('tw')||e.target.classList.contains('ic')||sel===i)){kd._fill();kd.classList.toggle('hide');r.firstChild.textContent=kd.classList.contains('hide')?'▸':'▾'}select(i,true)};
+ return wrap}
+(KIDS[N[0].id]||[]).forEach(c=>tb.appendChild(row(c,0)));
+function revealRow(r){r.scrollIntoView({block:'nearest'})}
+function ensureRow(i){if(document.getElementById('r'+i))return;const chain=[];let n=N[i];while(n.parent!=null&&IX[n.parent]!=null){chain.unshift(IX[n.parent]);n=N[IX[n.parent]]}
+ chain.forEach(p=>{const r=document.getElementById('r'+p);if(r&&r._kd){r._kd._fill();r._kd.classList.remove('hide');r.firstChild.textContent='▾'}})}
+const _sel=select;select=(i,fly)=>{if(i>=0)ensureRow(i);_sel(i,fly)};
+document.getElementById('th').onclick=()=>{const t=document.getElementById('tree');t.classList.toggle('closed');document.getElementById('th').textContent=(t.classList.contains('closed')?'▸':'▾')+' TREE'};
+// ---- legend ----
+const lg=document.getElementById('legend');const present=new Set(N.map(n=>n.cat));
+Object.keys(NAMES).filter(k=>present.has(k)).forEach(k=>{const c=document.createElement('div');c.className='chip';c.innerHTML=`<i style="background:${COL[k]}"></i>${NAMES[k]}`;
+ c.onclick=()=>{hidden.has(k)?hidden.delete(k):hidden.add(k);c.classList.toggle('off')};lg.appendChild(c)});
+// ---- search ----
+const sb=document.getElementById('search');
+sb.oninput=()=>{const q=sb.value.trim().toLowerCase();if(!q){match=null;return}
+ match=new Set();N.forEach((n,i)=>{if(n.label.toLowerCase().includes(q)||String(n.info?.path||'').toLowerCase().includes(q))match.add(i)})};
+sb.onkeydown=e=>{if(e.key==='Enter'&&match&&match.size){if(intro)endIntro();select([...match][0],true)}if(e.key==='Escape'){sb.value='';match=null}};
+onkeydown=e=>{if(e.key==='Escape'&&e.target!==sb){if(sel<0)window.close();else select(-1)}};
+requestAnimationFrame(draw);
+</script></body></html>
